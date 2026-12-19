@@ -1,0 +1,767 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <title>Daily Calorie Counter</title>
+  <style>
+    :root {
+      --bg: #f3f7f4;
+      --surface: #ffffff;
+      --surface-subtle: #f8fbf9;
+      --text: #0f2419;
+      --muted: #556b5e;
+      --border: #dce7e0;
+      --accent: #16a34a;
+      --accent-hover: #15803d;
+      --accent-soft: rgba(22, 163, 74, 0.16);
+      --danger: #dc2626;
+      --danger-bg: #fef2f2;
+      --danger-border: #fecaca;
+      --warn: #d97706;
+      --warn-bg: #fffbeb;
+      --warn-border: #fde68a;
+      --warn-text: #92400e;
+      --ok-bg: #ecfdf5;
+      --ok-border: #a7f3d0;
+      --ok-text: #065f46;
+    }
+
+    * {
+      box-sizing: border-box;
+      -webkit-tap-highlight-color: transparent;
+    }
+
+    body {
+      margin: 0;
+      padding: max(20px, env(safe-area-inset-top))
+               max(14px, env(safe-area-inset-right))
+               max(28px, env(safe-area-inset-bottom))
+               max(14px, env(safe-area-inset-left));
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      line-height: 1.45;
+      overflow-x: hidden;
+    }
+
+    .app {
+      width: 100%;
+      max-width: 720px;
+      margin: 0 auto;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 16px;
+      box-shadow: 0 12px 28px -8px rgba(15, 36, 25, 0.08), 0 4px 10px -6px rgba(15, 36, 25, 0.04);
+      padding: 20px;
+      display: flex;
+      flex-direction: column;
+      gap: 16px;
+    }
+
+    .top-date-bar {
+      display: flex;
+      gap: 8px;
+      align-items: stretch;
+    }
+
+    /* Stat box with completion ring and inline daily limit */
+    .stat-box {
+      display: flex;
+      align-items: center;
+      gap: 14px;
+      padding: 14px;
+      border-radius: 12px;
+      background: var(--surface-subtle);
+      border: 1px solid var(--border);
+      transition: background-color 0.2s ease, border-color 0.2s ease;
+    }
+
+    .stat-box.is-ok {
+      background: var(--ok-bg);
+      border-color: var(--ok-border);
+      color: var(--ok-text);
+    }
+
+    .stat-box.is-over {
+      background: var(--warn-bg);
+      border-color: var(--warn-border);
+      color: var(--warn-text);
+    }
+
+    .ring-wrap {
+      position: relative;
+      width: 76px;
+      height: 76px;
+      flex-shrink: 0;
+      display: grid;
+      place-items: center;
+    }
+
+    .ring-svg {
+      width: 76px;
+      height: 76px;
+      transform: rotate(-90deg);
+    }
+
+    .ring-track {
+      fill: none;
+      stroke: rgba(15, 36, 25, 0.12);
+      stroke-width: 8;
+    }
+
+    .ring-progress {
+      fill: none;
+      stroke: var(--accent);
+      stroke-width: 8;
+      stroke-linecap: round;
+      transition: stroke-dashoffset 0.25s ease, stroke 0.2s ease;
+    }
+
+    .stat-box.is-over .ring-progress {
+      stroke: var(--warn);
+    }
+
+    .ring-label {
+      position: absolute;
+      font-size: 0.86rem;
+      font-weight: 700;
+      font-variant-numeric: tabular-nums;
+      color: inherit;
+      pointer-events: none;
+    }
+
+    .stat-details {
+      min-width: 0;
+      flex: 1;
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+    }
+
+    .stat-line {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 6px;
+      font-variant-numeric: tabular-nums;
+    }
+
+    .stat-used {
+      font-size: 1.25rem;
+      font-weight: 800;
+      letter-spacing: -0.02em;
+    }
+
+    .stat-sep {
+      color: var(--muted);
+      font-weight: 600;
+    }
+
+    .limit-inline {
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+    }
+
+    .limit-inline input {
+      width: 86px;
+      min-height: 36px;
+      padding: 4px 8px;
+      font-size: 16px;
+      font-weight: 600;
+      font-variant-numeric: tabular-nums;
+      color: var(--text);
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+    }
+
+    .limit-inline input:focus {
+      outline: none;
+      border-color: var(--accent);
+      box-shadow: 0 0 0 3px var(--accent-soft);
+    }
+
+    .unit-label {
+      font-size: 0.85rem;
+      font-weight: 600;
+      color: var(--muted);
+    }
+
+    .summary-secondary {
+      font-size: 0.85rem;
+      opacity: 0.92;
+      font-variant-numeric: tabular-nums;
+      word-break: break-word;
+    }
+
+    /* 16px minimum font-size prevents automatic iOS Safari zoom on focus */
+    input[type="text"],
+    input[type="date"] {
+      width: 100%;
+      min-width: 0;
+      min-height: 44px;
+      padding: 10px 12px;
+      font-size: 16px;
+      color: var(--text);
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      transition: border-color 0.15s ease, box-shadow 0.15s ease;
+    }
+
+    input[type="text"]:focus,
+    input[type="date"]:focus {
+      outline: none;
+      border-color: var(--accent);
+      box-shadow: 0 0 0 3px var(--accent-soft);
+    }
+
+    button {
+      min-height: 44px;
+      padding: 10px 14px;
+      font-size: 0.95rem;
+      font-weight: 600;
+      border-radius: 10px;
+      border: 1px solid transparent;
+      cursor: pointer;
+      touch-action: manipulation;
+      transition: background-color 0.15s ease, border-color 0.15s ease, color 0.15s ease;
+      white-space: nowrap;
+    }
+
+    .btn-primary {
+      background: var(--accent);
+      color: #ffffff;
+    }
+
+    .btn-primary:hover {
+      background: var(--accent-hover);
+    }
+
+    .btn-secondary {
+      background: var(--surface-subtle);
+      color: var(--text);
+      border-color: var(--border);
+    }
+
+    .btn-secondary:hover {
+      background: #e9f1ec;
+    }
+
+    .btn-danger-outline {
+      background: transparent;
+      color: var(--danger);
+      border-color: var(--danger-border);
+    }
+
+    .btn-danger-outline:hover {
+      background: var(--danger-bg);
+    }
+
+    .btn-delete-item {
+      min-height: 38px;
+      padding: 6px 12px;
+      font-size: 0.85rem;
+      background: transparent;
+      color: var(--danger);
+      border-color: var(--danger-border);
+      flex-shrink: 0;
+    }
+
+    .btn-delete-item:hover {
+      background: var(--danger-bg);
+    }
+
+    .entry-form {
+      display: grid;
+      grid-template-columns: 1.2fr 1fr auto;
+      gap: 10px;
+      align-items: center;
+      padding: 12px;
+      background: var(--surface-subtle);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+    }
+
+    .entries-section {
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+
+    .entries-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .entries-title {
+      margin: 0;
+      font-size: 0.92rem;
+      font-weight: 600;
+      color: var(--muted);
+    }
+
+    ul#outputList {
+      list-style: none;
+      margin: 0;
+      padding: 0;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+
+    ul#outputList li {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      padding: 10px 12px;
+      background: var(--surface-subtle);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      font-size: 0.94rem;
+    }
+
+    .entry-text {
+      min-width: 0;
+      word-break: break-word;
+    }
+
+    .entry-key {
+      font-weight: 600;
+      color: var(--text);
+    }
+
+    .entry-value {
+      color: #2d4739;
+      margin-left: 6px;
+    }
+
+    .empty-state {
+      padding: 18px 14px;
+      text-align: center;
+      color: var(--muted);
+      font-size: 0.9rem;
+      border: 1px dashed var(--border);
+      border-radius: 10px;
+    }
+
+    .footer-bar {
+      display: flex;
+      justify-content: flex-end;
+      padding-top: 10px;
+      border-top: 1px solid var(--border);
+    }
+
+    @media (max-width: 600px) {
+      body {
+        padding: max(10px, env(safe-area-inset-top))
+                 max(10px, env(safe-area-inset-right))
+                 max(20px, env(safe-area-inset-bottom))
+                 max(10px, env(safe-area-inset-left));
+      }
+
+      .app {
+        padding: 16px;
+        border-radius: 14px;
+        gap: 14px;
+      }
+
+      .stat-box {
+        padding: 12px;
+        gap: 12px;
+      }
+
+      .ring-wrap,
+      .ring-svg {
+        width: 68px;
+        height: 68px;
+      }
+
+      .ring-label {
+        font-size: 0.8rem;
+      }
+
+      .entry-form {
+        grid-template-columns: 1fr;
+      }
+
+      .entry-form .btn-primary,
+      .footer-bar .btn-danger-outline {
+        width: 100%;
+      }
+    }
+  </style>
+</head>
+<body>
+  <main class="app">
+    <div class="top-date-bar">
+      <input id="dateInput" type="date" aria-label="Food log day" />
+      <button id="todayBtn" type="button" class="btn-secondary">Today</button>
+    </div>
+
+    <section id="limitSummary" class="stat-box" role="status" aria-live="polite">
+      <div class="ring-wrap">
+        <svg class="ring-svg" viewBox="0 0 84 84" aria-hidden="true">
+          <circle class="ring-track" cx="42" cy="42" r="34" />
+          <circle id="ringProgress" class="ring-progress" cx="42" cy="42" r="34" />
+        </svg>
+        <span id="ringLabel" class="ring-label">0%</span>
+      </div>
+
+      <div class="stat-details">
+        <div class="stat-line">
+          <span id="usedTotal" class="stat-used">0</span>
+          <span class="stat-sep">/</span>
+          <span class="limit-inline">
+            <input id="limitInput" type="text" inputmode="decimal" placeholder="Limit" aria-label="Daily calorie limit" />
+            <span class="unit-label">kcal</span>
+          </span>
+        </div>
+        <div id="summarySecondary" class="summary-secondary"></div>
+      </div>
+    </section>
+
+    <section class="entry-form" aria-label="Log Food Entry">
+      <input id="keyInput" type="text" placeholder="Food / meal (optional)" />
+      <input id="valueInput" type="text" inputmode="decimal" placeholder="Calories, e.g. 450 (required)" />
+      <button id="saveBtn" type="button" class="btn-primary">Log Food</button>
+    </section>
+
+    <section class="entries-section" aria-label="Logged Foods">
+      <div class="entries-header">
+        <h2 id="entriesHeading" class="entries-title">Food Log</h2>
+      </div>
+      <ul id="outputList"></ul>
+    </section>
+
+    <footer class="footer-bar">
+      <button id="clearAllBtn" type="button" class="btn-danger-outline">Clear All Local Storage</button>
+    </footer>
+  </main>
+
+  <script>
+    const STORAGE_KEY = "dailySavedEntries";
+    const LIMIT_STORAGE_KEY = "sharedLimit";
+    const YEARS_BACK = 10;
+
+    const limitSummary = document.getElementById("limitSummary");
+    const ringProgress = document.getElementById("ringProgress");
+    const ringLabel = document.getElementById("ringLabel");
+    const usedTotalEl = document.getElementById("usedTotal");
+    const summarySecondary = document.getElementById("summarySecondary");
+    const dateInput = document.getElementById("dateInput");
+    const todayBtn = document.getElementById("todayBtn");
+    const limitInput = document.getElementById("limitInput");
+    const keyInput = document.getElementById("keyInput");
+    const valueInput = document.getElementById("valueInput");
+    const saveBtn = document.getElementById("saveBtn");
+    const clearAllBtn = document.getElementById("clearAllBtn");
+    const entriesHeading = document.getElementById("entriesHeading");
+    const list = document.getElementById("outputList");
+
+    const RING_RADIUS = 34;
+    const RING_CIRCUMFERENCE = 2 * Math.PI * RING_RADIUS;
+    ringProgress.style.strokeDasharray = `${RING_CIRCUMFERENCE}`;
+    ringProgress.style.strokeDashoffset = `${RING_CIRCUMFERENCE}`;
+
+    function safeGetStorage(key) {
+      try {
+        return localStorage.getItem(key);
+      } catch (err) {
+        console.warn("localStorage read failed:", err);
+        return null;
+      }
+    }
+
+    function safeSetStorage(key, val) {
+      try {
+        localStorage.setItem(key, val);
+      } catch (err) {
+        console.warn("localStorage write failed:", err);
+      }
+    }
+
+    function safeClearStorage() {
+      try {
+        localStorage.clear();
+      } catch (err) {
+        console.warn("localStorage clear failed:", err);
+      }
+    }
+
+    function safeParseJson(raw, fallback) {
+      if (!raw) return fallback;
+      try {
+        return JSON.parse(raw);
+      } catch (err) {
+        console.warn("JSON parse failed, using fallback:", err);
+        return fallback;
+      }
+    }
+
+    function formatLocalDate(dateObj) {
+      const year = dateObj.getFullYear();
+      const month = String(dateObj.getMonth() + 1).padStart(2, "0");
+      const day = String(dateObj.getDate()).padStart(2, "0");
+      return `${year}-${month}-${day}`;
+    }
+
+    function getTodayKey() {
+      return formatLocalDate(new Date());
+    }
+
+    function getMinDateKey() {
+      const minDate = new Date();
+      minDate.setFullYear(minDate.getFullYear() - YEARS_BACK);
+      return formatLocalDate(minDate);
+    }
+
+    const todayKey = getTodayKey();
+    const minDateKey = getMinDateKey();
+
+    dateInput.min = minDateKey;
+    dateInput.max = todayKey;
+
+    function loadInitialStore() {
+      const rawStore = safeParseJson(safeGetStorage(STORAGE_KEY), {});
+      const normalized = {};
+
+      if (rawStore && typeof rawStore === "object") {
+        for (const [date, record] of Object.entries(rawStore)) {
+          if (Array.isArray(record)) {
+            normalized[date] = record;
+          } else if (record && typeof record === "object" && Array.isArray(record.entries)) {
+            normalized[date] = record.entries;
+          }
+        }
+      }
+
+      if (!normalized[todayKey]) {
+        normalized[todayKey] = [];
+      }
+
+      return normalized;
+    }
+
+    function loadInitialLimit() {
+      const storedLimit = safeGetStorage(LIMIT_STORAGE_KEY);
+      if (storedLimit !== null) {
+        return storedLimit;
+      }
+
+      const rawStore = safeParseJson(safeGetStorage(STORAGE_KEY), {});
+      if (rawStore && typeof rawStore === "object") {
+        const legacyLimits = Object.values(rawStore)
+          .map((r) => (r && typeof r === "object" ? r.limit : undefined))
+          .filter((l) => l !== undefined && l !== "");
+        if (legacyLimits.length) {
+          return String(legacyLimits[legacyLimits.length - 1]);
+        }
+      }
+
+      return "";
+    }
+
+    let store = loadInitialStore();
+    let sharedLimit = loadInitialLimit();
+    let selectedDate = todayKey;
+
+    dateInput.value = selectedDate;
+    limitInput.value = sharedLimit;
+
+    function persistStore() {
+      safeSetStorage(STORAGE_KEY, JSON.stringify(store));
+    }
+
+    function parseNumber(val) {
+      if (typeof val === "number") return Number.isFinite(val) ? val : null;
+      if (typeof val !== "string") return null;
+      const cleaned = val.trim().replace(/,/g, "");
+      if (!cleaned) return null;
+      const num = Number(cleaned);
+      return Number.isFinite(num) ? num : null;
+    }
+
+    function setRingProgress(fraction) {
+      const clamped = Math.max(0, Math.min(1, fraction));
+      const offset = RING_CIRCUMFERENCE * (1 - clamped);
+      ringProgress.style.strokeDashoffset = `${offset}`;
+    }
+
+    function renderLimitSummary() {
+      const entries = store[selectedDate] || [];
+      let totalUsed = 0;
+      let nonNumericCount = 0;
+
+      for (const entry of entries) {
+        const num = parseNumber(entry.value);
+        if (num !== null) {
+          totalUsed += num;
+        } else {
+          nonNumericCount += 1;
+        }
+      }
+
+      const limitNum = parseNumber(sharedLimit);
+      const nonNumericNote = nonNumericCount > 0 ? ` (${nonNumericCount} non-numeric skipped)` : "";
+
+      usedTotalEl.textContent = String(totalUsed);
+      limitSummary.classList.remove("is-ok", "is-over");
+
+      if (limitNum !== null && limitNum !== 0) {
+        const rawPct = (totalUsed / limitNum) * 100;
+        const remaining = limitNum - totalUsed;
+
+        ringLabel.textContent = `${rawPct.toFixed(0)}%`;
+        setRingProgress(totalUsed / limitNum);
+        summarySecondary.textContent =
+          (remaining >= 0 ? `${remaining} kcal remaining` : `${Math.abs(remaining)} kcal over limit`) + nonNumericNote;
+        limitSummary.classList.add(totalUsed > limitNum ? "is-over" : "is-ok");
+      } else if (limitNum === 0) {
+        ringLabel.textContent = totalUsed > 0 ? "100%+" : "0%";
+        setRingProgress(totalUsed > 0 ? 1 : 0);
+        summarySecondary.textContent =
+          (totalUsed > 0 ? `${totalUsed} kcal over 0 limit` : "0 kcal remaining") + nonNumericNote;
+        if (totalUsed > 0) {
+          limitSummary.classList.add("is-over");
+        }
+      } else {
+        ringLabel.textContent = "—";
+        setRingProgress(0);
+        summarySecondary.textContent = `Set a daily calorie limit to track ring completion${nonNumericNote}`;
+      }
+    }
+
+    function renderEntries() {
+      const entries = store[selectedDate] || [];
+      const dayLabel = selectedDate === todayKey ? `${selectedDate} (Today)` : selectedDate;
+      entriesHeading.textContent = `Food Log for ${dayLabel} (${entries.length})`;
+      list.innerHTML = "";
+
+      if (entries.length === 0) {
+        const empty = document.createElement("div");
+        empty.className = "empty-state";
+        empty.textContent = "No foods logged for this day yet.";
+        list.appendChild(empty);
+        return;
+      }
+
+      entries.forEach((entry, index) => {
+        const li = document.createElement("li");
+
+        const textWrap = document.createElement("div");
+        textWrap.className = "entry-text";
+
+        const keySpan = document.createElement("span");
+        keySpan.className = "entry-key";
+        keySpan.textContent = `${entry.key}:`;
+
+        const valSpan = document.createElement("span");
+        valSpan.className = "entry-value";
+        const numericVal = parseNumber(entry.value);
+        valSpan.textContent = numericVal !== null ? `${entry.value} kcal` : entry.value;
+
+        textWrap.appendChild(keySpan);
+        textWrap.appendChild(valSpan);
+
+        const deleteBtn = document.createElement("button");
+        deleteBtn.type = "button";
+        deleteBtn.className = "btn-delete-item";
+        deleteBtn.textContent = "Delete";
+        deleteBtn.addEventListener("click", () => {
+          entries.splice(index, 1);
+          if (entries.length === 0 && selectedDate !== todayKey) {
+            delete store[selectedDate];
+          }
+          persistStore();
+          renderLimitSummary();
+          renderEntries();
+        });
+
+        li.appendChild(textWrap);
+        li.appendChild(deleteBtn);
+        list.appendChild(li);
+      });
+    }
+
+    function setSelectedDate(newDate) {
+      if (!newDate) return;
+      if (newDate < minDateKey) newDate = minDateKey;
+      if (newDate > todayKey) newDate = todayKey;
+
+      selectedDate = newDate;
+      dateInput.value = selectedDate;
+      renderLimitSummary();
+      renderEntries();
+    }
+
+    function submitEntry() {
+      const value = valueInput.value.trim();
+      if (!value) {
+        valueInput.focus();
+        return;
+      }
+
+      const key = keyInput.value.trim() || String(Date.now());
+
+      if (!store[selectedDate]) {
+        store[selectedDate] = [];
+      }
+
+      store[selectedDate].push({ key, value });
+      persistStore();
+
+      keyInput.value = "";
+      valueInput.value = "";
+      renderLimitSummary();
+      renderEntries();
+    }
+
+    renderLimitSummary();
+    renderEntries();
+
+    limitInput.addEventListener("input", () => {
+      sharedLimit = limitInput.value;
+      safeSetStorage(LIMIT_STORAGE_KEY, sharedLimit);
+      renderLimitSummary();
+    });
+
+    dateInput.addEventListener("change", () => {
+      setSelectedDate(dateInput.value);
+    });
+
+    todayBtn.addEventListener("click", () => {
+      setSelectedDate(todayKey);
+    });
+
+    saveBtn.addEventListener("click", submitEntry);
+
+    valueInput.addEventListener("keydown", (e) => {
+      if (e.key === "Enter") {
+        e.preventDefault();
+        submitEntry();
+      }
+    });
+
+    clearAllBtn.addEventListener("click", () => {
+      const confirmed = window.confirm("Clear all localStorage data for this origin? This cannot be undone.");
+      if (!confirmed) return;
+
+      safeClearStorage();
+      store = { [todayKey]: [] };
+      sharedLimit = "";
+      limitInput.value = "";
+      selectedDate = todayKey;
+      dateInput.value = selectedDate;
+
+      renderLimitSummary();
+      renderEntries();
+    });
+  </script>
+</body>
+</html>
